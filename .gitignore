@@ -1,0 +1,17 @@
+.DS_Store
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+Resources/ps5upload-engine
+Resources/engine-version.txt
+
+dist/
+*.zip
+*.dmg
+*.p12
+*.mobileprovision
+*.pem
+*.key
+.env
+.env.*

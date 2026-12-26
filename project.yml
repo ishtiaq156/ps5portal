@@ -1,0 +1,32 @@
+name: PS5Portal
+options:
+  bundleIdPrefix: com.ps5portal
+settings:
+  base:
+    SWIFT_VERSION: 6.0
+    MACOSX_DEPLOYMENT_TARGET: 14.0
+targets:
+  PS5Portal:
+    type: application
+    platform: macOS
+    preBuildScripts:
+      - name: Check latest ps5upload engine
+        script: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          "$PROJECT_DIR/scripts/update-engine.sh"
+        basedOnDependencyAnalysis: false
+    sources:
+      - path: PS5Portal
+      - path: CHANGELOG.md
+        buildPhase: resources
+      - path: Resources
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ps5portal.mac
+        PRODUCT_NAME: PS5 Portal
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: PS5Portal/Info.plist
+        CODE_SIGNING_ALLOWED: NO
+
