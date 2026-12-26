@@ -5,14 +5,14 @@ import Security
 struct PreparedUpdate: Sendable {
     let release: PortalRelease
     let directory: URL
+    private let codeHash: Data
     var app: URL { directory.appendingPathComponent("PS5 Portal.app") }
 
-    static func prepare(_ archive: URL, release: PortalRelease) throws -> PreparedUpdate {
+    static func prepare(_ archive: URL, release: PortalRelease, signature: Data) throws -> PreparedUpdate {
         let files = FileManager.default
         let directory = files.temporaryDirectory.appendingPathComponent("PS5Portal-\(UUID())")
         try files.createDirectory(at: directory, withIntermediateDirectories: false,
                                   attributes: [.posixPermissions: 0o700])
-        let update = PreparedUpdate(release: release, directory: directory)
         do {
             let file = try FileHandle(forReadingFrom: archive)
             defer { try? file.close() }
@@ -23,6 +23,7 @@ struct PreparedUpdate: Sendable {
             guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == release.sha256 else {
                 throw UpdateError.checksum
             }
+            try ReleaseSignature.verify(signature, filename: release.download.lastPathComponent, sha256: release.sha256)
             let extract = Process()
             extract.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
             extract.arguments = ["-x", "-k", archive.path, directory.path]
@@ -30,10 +31,11 @@ struct PreparedUpdate: Sendable {
             try extract.run()
             extract.waitUntilExit()
             guard extract.terminationStatus == 0 else { throw UpdateError.archive }
-            try update.verify(update.app)
-            return update
+            let app = directory.appendingPathComponent("PS5 Portal.app")
+            let codeHash = try verify(app, version: release.version)
+            return PreparedUpdate(release: release, directory: directory, codeHash: codeHash)
         } catch {
-            update.discard()
+            try? files.removeItem(at: directory)
             throw error
         }
     }
@@ -42,32 +44,23 @@ struct PreparedUpdate: Sendable {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    private func verify(_ app: URL) throws {
+    private static func verify(_ app: URL, version: String) throws -> Data {
         guard try app.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false,
               let bundle = Bundle(url: app), bundle.bundleIdentifier == "com.ps5portal.mac",
-              bundle.infoDictionary?["CFBundleShortVersionString"] as? String == release.version else {
+              bundle.infoDictionary?["CFBundleShortVersionString"] as? String == version else {
             throw UpdateError.archive
         }
-        var current: SecCode?
-        var original: SecStaticCode?
-        var requirement: SecRequirement?
         var candidate: SecStaticCode?
-        guard SecCodeCopySelf([], &current) == errSecSuccess, let current,
-              SecCodeCopyStaticCode(current, [], &original) == errSecSuccess, let original,
-              SecCodeCopyDesignatedRequirement(original, [], &requirement) == errSecSuccess, let requirement,
-              SecStaticCodeCreateWithPath(app as CFURL, [], &candidate) == errSecSuccess, let candidate,
-              SecStaticCodeCheckValidity(candidate, SecCSFlags(rawValue: kSecCSStrictValidate | kSecCSCheckAllArchitectures),
-                                         requirement) == errSecSuccess,
-              let team = signingTeam(original), !team.isEmpty, team == signingTeam(candidate) else {
+        var info: CFDictionary?
+        let flags = SecCSFlags(rawValue: kSecCSStrictValidate | kSecCSCheckAllArchitectures | kSecCSCheckNestedCode)
+        guard SecStaticCodeCreateWithPath(app as CFURL, [], &candidate) == errSecSuccess, let candidate,
+              SecStaticCodeCheckValidity(candidate, flags, nil) == errSecSuccess,
+              SecCodeCopySigningInformation(candidate, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let fields = info as? [String: Any],
+              let hash = fields[kSecCodeInfoUnique as String] as? Data else {
             throw UpdateError.signature
         }
-    }
-
-    private func signingTeam(_ code: SecStaticCode) -> String? {
-        var info: CFDictionary?
-        guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
-              let fields = info as? [String: Any] else { return nil }
-        return fields[kSecCodeInfoTeamIdentifier as String] as? String
+        return hash
     }
 
     func install() throws {
@@ -81,7 +74,9 @@ struct PreparedUpdate: Sendable {
         let backup = parent.appendingPathComponent(".PS5Portal-backup-\(UUID()).app")
         do {
             try FileManager.default.copyItem(at: app, to: replacement)
-            try verify(replacement)
+            guard try Self.verify(replacement, version: release.version) == codeHash else {
+                throw UpdateError.signature
+            }
             let helper = Process()
             helper.executableURL = URL(fileURLWithPath: "/bin/sh")
             helper.arguments = ["-c", Self.swap, "portal-update", current.path, replacement.path,

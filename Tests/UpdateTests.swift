@@ -10,7 +10,8 @@ struct UpdateTests {
             return [
                 "tag_name": "v\(version)", "draft": draft, "body": "Release notes",
                 "assets": [["name": name, "digest": digest ?? "sha256:\(hash)",
-                            "browser_download_url": "https://\(host)/ishtiaq156/ps5portal/releases/download/v\(version)/\(name)"]]
+                            "browser_download_url": "https://\(host)/ishtiaq156/ps5portal/releases/download/v\(version)/\(name)"],
+                           ["name": name + ".sig", "browser_download_url": "https://\(host)/ishtiaq156/ps5portal/releases/download/v\(version)/\(name).sig"]]
             ]
         }
         let releases = [
@@ -32,16 +33,21 @@ struct UpdateTests {
         guard args.count == 4 else { throw UpdateError.archive }
         let archive = URL(fileURLWithPath: args[1])
         let release = PortalRelease(version: args[2], download: archive, sha256: args[3], notes: "")
-        let prepared = try PreparedUpdate.prepare(archive, release: release)
+        let signature = try Data(contentsOf: release.signatureURL)
+        let prepared = try PreparedUpdate.prepare(archive, release: release, signature: signature)
+        do {
+            _ = try PreparedUpdate.prepare(archive, release: release, signature: Data(repeating: 0, count: 64))
+            preconditionFailure("Accepted a forged release signature")
+        } catch UpdateError.signature {}
         defer { prepared.discard() }
         do {
             let bad = PortalRelease(version: release.version, download: archive, sha256: hash, notes: "")
-            _ = try PreparedUpdate.prepare(archive, release: bad)
+            _ = try PreparedUpdate.prepare(archive, release: bad, signature: signature)
             preconditionFailure("Accepted a mismatched checksum")
         } catch UpdateError.checksum {}
         do {
             let bad = PortalRelease(version: "99.0.0", download: archive, sha256: args[3], notes: "")
-            _ = try PreparedUpdate.prepare(archive, release: bad)
+            _ = try PreparedUpdate.prepare(archive, release: bad, signature: signature)
             preconditionFailure("Accepted a mismatched version")
         } catch UpdateError.archive {}
         print("Signed archive, checksum and version checks passed")

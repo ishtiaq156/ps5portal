@@ -7,6 +7,10 @@ if [[ $# -lt 1 || $# -gt 2 || ( $# -eq 2 && $2 != --archive ) ]]; then
 fi
 
 identity=$1
+if [[ ${2:-} == --archive && "$identity" != "-" ]]; then
+  print -u2 'Use - --archive for a public ad hoc build. Keep development certificates private.'
+  exit 1
+fi
 root=${0:A:h:h}
 cd "$root"
 stage=$(mktemp -d)
@@ -63,7 +67,13 @@ if [[ ${2:-} == --archive ]]; then
   ditto -x -k "$stage/update.zip" "$stage/check"
   codesign --verify --strict --deep "$stage/check/PS5 Portal.app"
   mv -n "$stage/update.zip" "$archive"
-  shasum -a 256 "$archive"
+  digest=$(shasum -a 256 "$archive" | awk '{print $1}')
+  key="$HOME/Library/Application Support/PS5Portal/ReleaseSigning/ed25519.pem"
+  [[ -f "$key" ]] || { print -u2 'Missing private release key.'; exit 1; }
+  printf 'PS5 Portal update v1\n%s\n%s\n' "${archive:t}" "$digest" > "$stage/manifest"
+  openssl pkeyutl -sign -rawin -inkey "$key" -in "$stage/manifest" -out "$archive.sig"
+  scripts/test-updates.sh - "$archive"
+  print "$digest  $archive"
   exit 0
 fi
 # Replace the bundle as a unit. Merging with ditto can retain obsolete signed resources.

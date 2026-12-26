@@ -76,6 +76,10 @@ final class PortalUpdater {
         operation = Task {
             defer { operation = nil }
             do {
+                let (signature, signatureResponse) = try await URLSession.shared.data(from: release.signatureURL)
+                guard (signatureResponse as? HTTPURLResponse)?.statusCode == 200, signature.count == 64 else {
+                    throw UpdateError.signature
+                }
                 let progress = DownloadProgress { fraction in
                     guard case .downloading = self.state else { return }
                     self.state = .downloading(release, fraction)
@@ -86,7 +90,7 @@ final class PortalUpdater {
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError.download }
                 try Task.checkCancellation()
                 let prepared = try await Task.detached(priority: .userInitiated) {
-                    try PreparedUpdate.prepare(file, release: release)
+                    try PreparedUpdate.prepare(file, release: release, signature: signature)
                 }.value
                 if Task.isCancelled {
                     prepared.discard()

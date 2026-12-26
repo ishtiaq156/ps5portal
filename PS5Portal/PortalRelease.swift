@@ -9,6 +9,7 @@ struct PortalRelease: Equatable, Sendable {
     let download: URL
     let sha256: String
     let notes: String
+    var signatureURL: URL { download.appendingPathExtension("sig") }
 
     private struct Entry: Decodable {
         let tag_name: String
@@ -33,7 +34,9 @@ struct PortalRelease: Equatable, Sendable {
             guard let candidate = parts(version), best.lexicographicallyPrecedes(candidate) else { continue }
             let name = "PS5Portal-\(entry.tag_name)-macOS-\(architecture).zip"
             let url = repository.appendingPathComponent("releases/download/\(entry.tag_name)/\(name)")
-            guard let asset = entry.assets.first(where: { $0.name == name }),
+            guard entry.assets.contains(where: {
+                $0.name == name + ".sig" && $0.browser_download_url == url.appendingPathExtension("sig")
+            }), let asset = entry.assets.first(where: { $0.name == name }),
                   asset.browser_download_url == url,
                   let digest = asset.digest, digest.hasPrefix("sha256:") else { continue }
             let hash = String(digest.dropFirst(7)).lowercased()
@@ -63,7 +66,7 @@ enum UpdateError: LocalizedError {
         case .download: "The update download failed."
         case .checksum: "The download failed its checksum check."
         case .archive: "The archive doesn’t contain the expected version of PS5 Portal."
-        case .signature: "The update’s signature doesn’t match this copy of PS5 Portal."
+        case .signature: "The update’s signature couldn’t be verified."
         case .installation: "Couldn’t prepare the update. Check that you can write to the app’s folder."
         }
     }

@@ -8,7 +8,7 @@ mkdir -p "$testapp/Contents/MacOS"
 cp PS5Portal/Info.plist "$testapp/Contents/Info.plist"
 plist="$testapp/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable PS5 Portal' -c 'Set :CFBundleIdentifier com.ps5portal.mac' "$plist"
-swiftc -swift-version 6 -warnings-as-errors PS5Portal/PortalRelease.swift PS5Portal/UpdateInstaller.swift \
+swiftc -swift-version 6 -warnings-as-errors PS5Portal/PortalRelease.swift PS5Portal/ReleaseSignature.swift PS5Portal/UpdateInstaller.swift \
   Tests/UpdateTests.swift -o "$testapp/Contents/MacOS/PS5 Portal"
 if [[ $# -eq 0 ]]; then
   "$testapp/Contents/MacOS/PS5 Portal"
