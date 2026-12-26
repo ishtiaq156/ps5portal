@@ -29,9 +29,22 @@ struct AboutView: View {
                         .accessibilityHidden(true)
                     Text("PS5 Portal")
                         .font(.title.weight(.semibold))
-                    Text("Version \(PortalRelease.installedVersion)")
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
+                    HStack(spacing: 6) {
+                        Text("Version \(PortalRelease.installedVersion)")
+                            .textSelection(.enabled)
+                        Button {
+                            Task { await updater.check() }
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                                .frame(width: 20, height: 20)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Check for Updates")
+                        .help("Check for Updates")
+                        .disabled(!updater.canCheck)
+                    }
+                    .foregroundStyle(.secondary)
+                    UpdateView(updater: updater)
                     HStack(spacing: 16) {
                         Link("GitHub", destination: PortalRelease.repository)
                         Button("Changelog…") { showingChangelog = true }
@@ -40,14 +53,7 @@ struct AboutView: View {
                     .padding(.top, 4)
                 }
 
-                Form {
-                    UpdateView(updater: updater)
-                }
-                .formStyle(.grouped)
-                .scrollDisabled(true)
-                .fixedSize(horizontal: false, vertical: true)
-
-                Divider()
+                Divider().frame(maxWidth: 300)
 
                 VStack(spacing: 8) {
                     Text("PS5Upload Engine")

@@ -5,22 +5,17 @@ struct UpdateView: View {
     @State private var notes: String?
 
     var body: some View {
-        Section("Software Update") {
+        Group {
             switch updater.state {
             case .idle:
-                checkButton
+                EmptyView()
             case .checking:
                 ProgressView("Checking for updates…").controlSize(.small)
             case .current:
-                HStack {
-                    Label("PS5 Portal is up to date", systemImage: "checkmark.circle")
-                    Spacer()
-                    checkButton
-                }
+                Label("PS5 Portal is up to date", systemImage: "checkmark.circle")
             case .available(let release):
                 HStack {
                     Text("Version \(release.version) is available")
-                    Spacer()
                     Button("Download") { updater.download(release) }
                 }
                 if !release.notes.isEmpty {
@@ -36,7 +31,6 @@ struct UpdateView: View {
             case .ready(let update):
                 HStack {
                     Text("Version \(update.release.version) is ready")
-                    Spacer()
                     Button("Install & Restart") { updater.install(update) }
                 }
             case .installing:
@@ -44,19 +38,14 @@ struct UpdateView: View {
             case .failed(let message):
                 HStack {
                     Text(message).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Spacer()
                     Button("Try Again") { Task { await updater.check() } }
                 }
             }
         }
+        .font(.callout)
         .sheet(isPresented: Binding(get: { notes != nil }, set: { if !$0 { notes = nil } })) {
             ReleaseNotesView(title: "Release Notes", notes: notes ?? "")
         }
-    }
-
-    private var checkButton: some View {
-        Button("Check for Updates…") { Task { await updater.check() } }
-            .fixedSize()
     }
 }
 

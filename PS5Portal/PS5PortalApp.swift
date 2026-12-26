@@ -34,7 +34,7 @@ struct PS5PortalApp: App {
                 }
                 Button("Check for Updates…") {
                     openWindow(id: "portal")
-                    selection = .settings
+                    selection = .about
                     Task { await appDelegate.updater.check() }
                 }
             }

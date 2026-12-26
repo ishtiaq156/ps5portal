@@ -43,7 +43,6 @@ struct ContentView: View {
                     .tag(SidebarItem.console)
                 Section {
                     Label("Settings", systemImage: "slider.horizontal.3")
-                        .badge(updater.hasUpdate ? 1 : 0)
                         .tag(SidebarItem.settings)
                     Label {
                         Text("About")
@@ -53,6 +52,7 @@ struct ContentView: View {
                             .scaledToFit()
                             .frame(width: 20, height: 20)
                     }
+                    .badge(updater.hasUpdate ? 1 : 0)
                     .tag(SidebarItem.about)
                 }
             }
@@ -114,7 +114,6 @@ struct ContentView: View {
                         .pickerStyle(.menu)
                         .fixedSize()
                     }
-                    UpdateView(updater: updater)
                 }
                 .formStyle(.grouped)
                 .navigationTitle("Settings")

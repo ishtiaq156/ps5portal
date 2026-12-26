@@ -16,7 +16,7 @@ A successful login adds the console to **Known Consoles**. Its menu offers **Ren
 
 ## Updates
 
-Choose **Check for Updates…** in the app menu, Settings or About. Portal also checks GitHub quietly on launch and every six hours while open. A newer compatible build offers release notes, a cancellable download and **Install & Restart**. The app verifies the ZIP checksum, bundle identifier, version and signing identity before offering installation.
+Choose **Check for Updates…** in the app menu or use the refresh button beside the version in About. Portal also checks GitHub quietly on launch and every six hours while open. A newer compatible build offers release notes, a cancellable download and **Install & Restart**. The app verifies the ZIP checksum, bundle identifier, version and signing identity before offering installation.
 
 ## Build from source
 
